@@ -85,8 +85,18 @@ class DialectClassifier:
 
     @classmethod
     def load(cls, path):
-        with open(path, encoding="utf-8") as f:
-            d = json.load(f)
+        try:
+            with open(path, encoding="utf-8") as f:
+                d = json.load(f)
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise ValueError(
+                f"{path} is not a valid saved DialectClassifier model"
+            ) from exc
+
+        required_keys = {"alpha", "counts", "priors"}
+        if not isinstance(d, dict) or not required_keys.issubset(d):
+            raise ValueError(f"{path} is not a valid saved DialectClassifier model")
+
         c = cls(d["alpha"])
         c.counts, c.priors = d["counts"], d["priors"]
         c.labels = sorted(c.counts)
