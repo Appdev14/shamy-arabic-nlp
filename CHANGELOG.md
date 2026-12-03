@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Tests for preserving alef forms, digits, punctuation, repeated letters and diacritics when their normalization steps are disabled.
 
 ### Fixed
+- `DialectClassifier.load()` now wraps malformed JSON and missing required keys (`alpha`, `counts`, `priors`) in a path-specific `ValueError`, while preserving valid save/load behavior.
 - `DialectClassifier.accuracy()` now returns `0.0` for an empty mapping or iterable instead of raising `ZeroDivisionError`.
 - `arabizi_to_arabic()` no longer splits an `el`/`al` article off words whose remainder uses English-only spelling (`ph`, `ck`, or a vowel pair other than `ee oo aa ou ei ai ay`), so `elephant`, `alien` and `election` are converted as ordinary words. `el3eb`, `elkheir` and other Arabizi words keep the article. This is a spelling rule, not a word list, so some English words (for example `alert`) are still read as Arabizi.
 
@@ -33,7 +34,7 @@ Arabizi quality and metadata release. No API changes.
 
 ### Fixed
 - `arabizi_to_arabic()` no longer mangles common Egyptian words. Added lexicon entries for `3ayez`/`3ayza`/`3awza`, `a2ol`/`a2olak`, `7aga`/`7agat`, `3ashan`, the pronouns `howa`/`heya`/`homa`/`e7na`, the verbs `raye7`/`gay`/`y2ol`/`2olt`, and the qaf words `2alb`/`2ahwa`.
-- A word-final `-a` in an unknown word is now written as ta marbuta (`madrasa` -> `مدرسة`) instead of alef, with an exception list for particles such as `hona`, `bara` and `gowa`.
+- A word-final `-a` in an unknown word is now written as ta marbuta (`madrasa` -> مدرسة) instead of alef, with an exception list for particles such as `hona`, `bara` and `gowa`.
 - Regression tests for all of the above, including the sentence from the README.
 
 ### Changed
