@@ -1,4 +1,3 @@
-import json
 import pytest
 from shamy_arabic import (normalize, strip_diacritics, to_ascii_digits, squeeze_repeats,
                           arabizi_to_arabic, is_arabizi, DialectClassifier, predict_dialect, DIALECTS)
@@ -14,12 +13,27 @@ def test_digits_and_repeats():
     assert squeeze_repeats("جداااا", 1) == "جدا"
     assert squeeze_repeats("هههه", 2) == "هه"
 
+def test_normalize_arabic_number_separators():
+    assert normalize("٣٫١٤ و ١٬٢٣٤") == "3.14 و 1,234"
+    assert normalize("٣٫١٤", digits=False) == "٣٫١٤"
+    assert to_ascii_digits("٣٫١٤") == "3٫14"
+
 def test_normalize_defaults():
     assert normalize("أَحْمَد  إبراهيم آمن؟") == "احمد ابراهيم امن?"
     assert normalize("مصرررر ٣") == "مصر 3"
     assert normalize("على", ya=True) == "علي"
     assert normalize("مدرسة", ta_marbuta=True) == "مدرسه"
     assert normalize("مدرسة") == "مدرسة"
+
+@pytest.mark.parametrize("src,expected", [
+    ("کتاب", "كتاب"),
+    ("علی", "علي"),
+    ("ھذا", "هذا"),
+    ("پگچڤ", "پگچڤ"),
+    ("كتاب علي هذا", "كتاب علي هذا"),
+])
+def test_normalize_persian_urdu_lookalikes(src, expected):
+    assert normalize(src) == expected
 
 @pytest.mark.parametrize("options,src,expected", [
     ({"alef": False}, "أحمد", "أحمد"),
@@ -78,7 +92,11 @@ def test_arabizi_keeps_punctuation_and_arabic():
 
 def test_is_arabizi():
     assert is_arabizi("ana 3ayez a2ol 7aga")
+    assert is_arabizi("ana 7abibi")
+    assert is_arabizi("salam 3alaykom")
     assert is_arabizi("ezayak ya habibi")
+    assert not is_arabizi("I love 3D movies")
+    assert not is_arabizi("H2O is water")
     assert not is_arabizi("Hello how are you doing today")
     assert not is_arabizi("مرحبا")
     assert not is_arabizi("")
@@ -189,6 +207,60 @@ def test_version_matches_pyproject():
     assert match is not None
     assert shamy_arabic.__version__ == match.group(1)
 
+
+@pytest.mark.parametrize("src,expected", [
+    ("1000", "1000"),
+    ("2000000", "2000000"),
+    ("٢٠٠٠٠٠٠", "2000000"),
+    ("999", "999"),
+    ("جداااا", "جدا"),
+    ("سعر 1000 جنيهههه", "سعر 1000 جنيه"),
+])
+def test_normalize_keeps_digit_runs(src, expected):
+    assert normalize(src) == expected
+
+
+def test_squeeze_repeats_leaves_digit_runs():
+    assert squeeze_repeats("aaa1000", 1) == "a1000"
+    assert squeeze_repeats("1000", 2) == "1000"
+
+
+def test_arabizi_leaves_mentions_and_hashtags():
+    assert arabizi_to_arabic("@ahmed7 shof da") == "@ahmed7 شوف ده"
+    assert arabizi_to_arabic("#ana_7abibi") == "#ana_7abibi"
+    assert arabizi_to_arabic("@user #tag 7abibi") == "@user #tag حبيبي"
+
+
+@pytest.mark.parametrize("src,expected", [
+    ("@ahmed7", "@ahmed7"),
+    ("#tag", "#tag"),
+    ("mohamed 2024 @mohamed_2024", "محمد 2024 @mohamed_2024"),
+])
+def test_arabizi_handles_stay_verbatim(src, expected):
+    assert arabizi_to_arabic(src) == expected
+
+
+@pytest.mark.parametrize("src,options,expected", [
+    ("10000000", {}, "10000000"),
+    ("١٠٠٠٠٠٠٠", {}, "10000000"),
+    ("سعر 10000000 جنيه", {}, "سعر 10000000 جنيه"),
+    ("جداااا 1000", {}, "جدا 1000"),
+    ("3.14", {}, "3.14"),
+    ("1,000,000", {}, "1,000,000"),
+    ("١٠٠٠٠٠٠٠", {"digits": False}, "١٠٠٠٠٠٠٠"),
+    ("٠٠٠٠", {"digits": False}, "٠٠٠٠"),
+    ("جداااا 1000", {"repeats": 0}, "جداااا 1000"),
+    ("جداااا 1000", {"repeats": 2}, "جداا 1000"),
+    ("0000", {"repeats": 0}, "0000"),
+    ("0000", {"repeats": 2}, "0000"),
+    ("٠٠٠٠", {"digits": False, "repeats": 0}, "٠٠٠٠"),
+    ("٠٠٠٠", {"digits": False, "repeats": 2}, "٠٠٠٠"),
+    ("3.14 1,000,000", {"repeats": 0}, "3.14 1,000,000"),
+    ("3.14 1,000,000", {"repeats": 2}, "3.14 1,000,000"),
+])
+def test_normalize_preserves_numbers_across_options(src, options, expected):
+    assert normalize(src, **options) == expected
+
 @pytest.mark.parametrize("missing_key", ["alpha", "counts", "priors"])
 def test_classifier_load_rejects_missing_model_keys(tmp_path, missing_key):
     model = {"alpha": 0.3, "counts": {}, "priors": {}}
@@ -211,4 +283,4 @@ def test_classifier_load_rejects_invalid_json(tmp_path, contents):
         DialectClassifier.load(path)
 
     assert "not a valid saved DialectClassifier model" in str(exc_info.value)
-
+\n
